@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lista de Compras · Northside</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #F5F2EC; --surface: #FFFFFF; --border: #E0D9CE; --border-hover: #C8BFB0;
+      --text: #1A1A1A; --text-muted: #7A7268; --text-faint: #B0A99E;
+      --gold: #C49A3C; --gold-ring: rgba(196,154,60,0.22);
+      --danger-bg: #FEF2F2; --danger: #B91C1C; --radius: 8px;
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .layout { display: flex; min-height: 100vh; }
+
+    /* ── SIDEBAR ── */
+    .sidebar { width: 230px; flex-shrink: 0; background: #1A1A1A; display: flex; flex-direction: column; padding: 1.5rem 0 1rem; }
+    .sidebar-logo { display: flex; align-items: center; gap: 10px; padding: 0 1.25rem 1.5rem; border-bottom: 1px solid #2E2E2E; }
+    .logo-badge { background: var(--gold); color: #1A1A1A; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; padding: 5px 8px; border-radius: 4px; }
+    .logo-text { color: #fff; font-size: 14px; font-weight: 500; }
+    .logo-sub { color: #666; font-size: 11px; margin-top: 1px; }
+    .sidebar-section-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em; color: #555; padding: 1.25rem 1.25rem 0.5rem; }
+    .new-list-btn { margin: 0 1rem 0.75rem; height: 34px; background: var(--gold); color: #1A1A1A; border: none; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; transition: opacity 0.15s; }
+    .new-list-btn:hover { opacity: 0.85; }
+
+    .list-nav { flex: 1; overflow-y: auto; padding: 0 0.75rem; display: flex; flex-direction: column; gap: 2px; }
+    .nav-group-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: #444; padding: 10px 6px 4px; }
+
+    .list-nav-item { display: flex; align-items: center; padding: 7px 8px; border-radius: var(--radius); cursor: pointer; transition: background 0.15s; gap: 5px; }
+    .list-nav-item:hover { background: #2A2A2A; }
+    .list-nav-item.active { background: #2E2E2E; }
+    .list-nav-item.active .nav-name { color: var(--gold); }
+
+    .nav-pin { background: transparent; border: none; cursor: pointer; color: #444; font-size: 13px; padding: 0 2px; flex-shrink: 0; transition: color 0.15s; line-height: 1; }
+    .nav-pin:hover { color: var(--gold); }
+    .nav-pin.pinned { color: var(--gold); }
+
+    .nav-name { font-size: 12.5px; color: #AAA; font-weight: 500; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nav-badge { background: #222; color: #555; font-size: 10px; padding: 2px 6px; border-radius: 10px; flex-shrink: 0; }
+    .list-nav-item.active .nav-badge { color: var(--gold); background: #333; }
+
+    .nav-del { width: 18px; height: 18px; background: transparent; border: none; color: #444; cursor: pointer; border-radius: 3px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: color 0.15s; font-size: 15px; line-height: 1; }
+    .nav-del:hover { color: #EF4444; }
+
+    /* inline rename input in sidebar */
+    .nav-rename-input { flex: 1; background: #2A2A2A; border: 1px solid #444; border-radius: 4px; color: #EEE; font-size: 12px; padding: 2px 6px; font-family: inherit; outline: none; min-width: 0; }
+    .nav-rename-input:focus { border-color: var(--gold); }
+
+    /* ── MAIN ── */
+    .main { flex: 1; padding: 2rem 2rem 4rem; overflow-y: auto; }
+    .top-bar { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1.75rem; gap: 1rem; flex-wrap: wrap; }
+    .page-title { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+    .page-title:hover .rename-hint { opacity: 1; }
+    .rename-hint { font-size: 12px; font-weight: 400; color: var(--text-faint); opacity: 0; transition: opacity 0.2s; }
+    .page-title-input { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; border: none; border-bottom: 2px solid var(--gold); background: transparent; color: var(--text); outline: none; width: 100%; font-family: inherit; padding-bottom: 2px; }
+    .page-sub { font-size: 13px; color: var(--text-muted); margin-top: 3px; }
+
+    .progress-wrap { height: 3px; background: var(--border); border-radius: 2px; margin-bottom: 1.5rem; overflow: hidden; }
+    .progress-bar { height: 100%; background: var(--gold); border-radius: 2px; transition: width 0.3s ease; width: 0%; }
+
+    .cats { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 1.25rem; }
+    .cat-btn { height: 28px; padding: 0 13px; background: transparent; border: 1px solid var(--border); border-radius: 20px; font-size: 12px; font-weight: 500; color: var(--text-muted); cursor: pointer; transition: all 0.15s; font-family: inherit; }
+    .cat-btn:hover { border-color: var(--border-hover); color: var(--text); }
+    .cat-btn.active { background: #1A1A1A; color: var(--gold); border-color: #1A1A1A; }
+
+    .input-row { display: flex; gap: 8px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    input[type="text"], input[type="number"], select { height: 42px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 14px; font-family: inherit; padding: 0 12px; outline: none; transition: border-color 0.15s, box-shadow 0.15s; }
+    input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-ring); }
+    #item-input { flex: 1; min-width: 140px; }
+    #qty-input { width: 62px; text-align: center; }
+    #cat-select { width: 120px; cursor: pointer; }
+    .add-btn { height: 42px; padding: 0 18px; background: #1A1A1A; color: var(--gold); border: none; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: opacity 0.15s, transform 0.1s; font-family: inherit; }
+    .add-btn:hover { opacity: 0.85; }
+    .add-btn:active { transform: scale(0.97); }
+
+    .section-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-faint); margin-bottom: 8px; padding-left: 2px; }
+
+    .list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 1.5rem; }
+    .item { display: flex; align-items: center; gap: 10px; padding: 11px 13px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); transition: border-color 0.15s; }
+    .item:hover { border-color: var(--border-hover); }
+    .item.done { opacity: 0.42; }
+    .item.done .item-name { text-decoration: line-through; }
+
+    .check { width: 20px; height: 20px; border-radius: 5px; border: 1.5px solid var(--border-hover); background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s; }
+    .check.checked { background: var(--gold); border-color: var(--gold); }
+    .check svg { display: none; }
+    .check.checked svg { display: block; }
+
+    .item-info { flex: 1; min-width: 0; }
+    .item-name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .item-cat { font-size: 12px; color: var(--text-faint); margin-top: 2px; }
+
+    .qty-ctrl { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .qty-btn { width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 5px; background: transparent; color: var(--text-muted); font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; font-family: inherit; line-height: 1; }
+    .qty-btn:hover { background: var(--bg); color: var(--text); }
+    .qty-num { width: 26px; text-align: center; font-size: 13px; font-weight: 600; }
+
+    .del-btn { width: 30px; height: 30px; border: none; background: transparent; color: var(--text-faint); cursor: pointer; border-radius: 5px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; flex-shrink: 0; }
+    .del-btn:hover { background: var(--danger-bg); color: var(--danger); }
+
+    .empty { text-align: center; padding: 2rem 0; color: var(--text-faint); font-size: 13px; }
+
+    .footer { display: flex; align-items: center; justify-content: space-between; padding-top: 1rem; border-top: 1px solid var(--border); gap: 12px; flex-wrap: wrap; }
+    .counter { font-size: 13px; color: var(--text-muted); }
+    .counter strong { color: var(--text); }
+    .clear-btn { background: transparent; border: 1px solid var(--border); color: var(--text-muted); font-size: 12px; padding: 6px 13px; border-radius: var(--radius); cursor: pointer; font-family: inherit; transition: all 0.15s; }
+    .clear-btn:hover { border-color: var(--danger); color: var(--danger); }
+
+    .no-list { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 60vh; color: var(--text-faint); gap: 12px; text-align: center; }
+    .no-list h2 { font-size: 16px; font-weight: 500; color: var(--text-muted); }
+    .no-list p { font-size: 13px; }
+    .no-list-btn { margin-top: 8px; height: 40px; padding: 0 20px; background: #1A1A1A; color: var(--gold); border: none; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; transition: opacity 0.15s; }
+    .no-list-btn:hover { opacity: 0.85; }
+
+    @media (max-width: 640px) { .sidebar { width: 180px; } .main { padding: 1.25rem 1rem 3rem; } }
+  </style>
+</head>
+<body>
+<div class="layout">
+
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-badge">NS</div>
+      <div><div class="logo-text">Northside</div><div class="logo-sub">Compras</div></div>
+    </div>
+    <div class="sidebar-section-label">Listas</div>
+    <button class="new-list-btn" id="new-list-btn">+ Nueva lista</button>
+    <div class="list-nav" id="list-nav"></div>
+  </aside>
+
+  <main class="main">
+    <div class="no-list" id="no-list-msg">
+      <div style="font-size:40px">🛒</div>
+      <h2>Sin lista seleccionada</h2>
+      <p>Creá una nueva lista para empezar</p>
+      <button class="no-list-btn" id="no-list-create-btn">+ Nueva lista</button>
+    </div>
+
+    <div id="list-ui" style="display:none">
+      <div class="top-bar">
+        <div style="flex:1">
+          <div class="page-title" id="ui-title-display" title="Doble click para renombrar"></div>
+          <input class="page-title-input" id="ui-title-input" style="display:none" />
+          <div class="page-sub" id="ui-sub"></div>
+        </div>
+      </div>
+
+      <div class="progress-wrap"><div class="progress-bar" id="progress-bar"></div></div>
+
+      <div class="cats" id="cat-btns">
+        <button class="cat-btn active" data-cat="all">Todos</button>
+        <button class="cat-btn" data-cat="tela">Tela</button>
+        <button class="cat-btn" data-cat="packaging">Packaging</button>
+        <button class="cat-btn" data-cat="insumos">Insumos</button>
+        <button class="cat-btn" data-cat="ropa">Ropa</button>
+        <button class="cat-btn" data-cat="otro">Otro</button>
+      </div>
+
+      <div class="input-row">
+        <input type="text" id="item-input" placeholder="Agregar ítem..." />
+        <input type="number" id="qty-input" value="1" min="1" />
+        <select id="cat-select">
+          <option value="tela">Tela</option>
+          <option value="packaging">Packaging</option>
+          <option value="insumos">Insumos</option>
+          <option value="ropa">Ropa</option>
+          <option value="otro">Otro</option>
+        </select>
+        <button class="add-btn" id="add-btn">+ Agregar</button>
+      </div>
+
+      <div class="section-label">Pendientes</div>
+      <div class="list" id="pending-list"></div>
+      <div class="section-label" id="done-label" style="display:none">Completados</div>
+      <div class="list" id="done-list"></div>
+
+      <div class="footer">
+        <div class="counter" id="counter">Sin ítems</div>
+        <button class="clear-btn" id="clear-btn">Limpiar completados</button>
+      </div>
+    </div>
+  </main>
+
+</div>
+<script>
+  const CAT_LABELS = { tela:'Tela', packaging:'Packaging', insumos:'Insumos', ropa:'Ropa', otro:'Otro' };
+
+  // ── Storage ──────────────────────────────────────────────────────────────
+  // Structure: { lists: [ { id, name, date, pinned, items:[] } ] }
+  function loadData() {
+    try {
+      const raw = localStorage.getItem('ns-listas-v2');
+      if (raw) return JSON.parse(raw);
+      // migrate from old format
+      const old = localStorage.getItem('ns-listas');
+      if (old) {
+        const oldData = JSON.parse(old);
+        const lists = Object.entries(oldData).map(([date, val]) => ({
+          id: uid(), name: date, date, pinned: false, items: val.items || []
+        }));
+        return { lists };
+      }
+    } catch {}
+    return { lists: [] };
+  }
+  function saveData() { localStorage.setItem('ns-listas-v2', JSON.stringify(store)); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  let store = loadData();
+  let activeId = null;
+  let filterCat = 'all';
+  let renamingId = null; // which list is being renamed in sidebar
+
+  function todayLabel() {
+    const d = new Date();
+    return String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + d.getFullYear();
+  }
+
+  function sortedLists() {
+    return [...store.lists].sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      return b.id.localeCompare(a.id); // newer first
+    });
+  }
+
+  function getActive() { return store.lists.find(l => l.id === activeId); }
+
+  // ── Sidebar ───────────────────────────────────────────────────────────────
+  function renderSidebar() {
+    const nav = document.getElementById('list-nav');
+    const sorted = sortedLists();
+    if (!sorted.length) {
+      nav.innerHTML = '<div style="padding:0 1rem;font-size:12px;color:#555;margin-top:4px;">Sin listas aún</div>';
+      return;
+    }
+
+    // Group: pinned + rest
+    const pinned = sorted.filter(l => l.pinned);
+    const rest   = sorted.filter(l => !l.pinned);
+
+    let html = '';
+    if (pinned.length) {
+      html += '<div class="nav-group-label">⭐ Fijadas</div>';
+      html += pinned.map(l => navItemHTML(l)).join('');
+    }
+    if (rest.length) {
+      if (pinned.length) html += '<div class="nav-group-label">Recientes</div>';
+      html += rest.map(l => navItemHTML(l)).join('');
+    }
+    nav.innerHTML = html;
+
+    // Restore rename input if mid-rename
+    if (renamingId) activateSidebarRename(renamingId, true);
+  }
+
+  function navItemHTML(l) {
+    const total = l.items.length;
+    const done  = l.items.filter(i => i.done).length;
+    const isActive = l.id === activeId;
+    const pinIcon  = l.pinned ? '★' : '☆';
+    return `<div class="list-nav-item ${isActive ? 'active' : ''}" data-id="${l.id}">
+      <button class="nav-pin ${l.pinned ? 'pinned' : ''}" data-pin="${l.id}" title="${l.pinned ? 'Desfijar' : 'Fijar'}">${pinIcon}</button>
+      <span class="nav-name" data-rename="${l.id}" title="Doble click para renombrar">${esc(l.name)}</span>
+      <span class="nav-badge">${done}/${total}</span>
+      <button class="nav-del" data-del="${l.id}" title="Eliminar">×</button>
+    </div>`;
+  }
+
+  function activateSidebarRename(id, restore) {
+    const nameEl = document.querySelector(`.nav-name[data-rename="${id}"]`);
+    if (!nameEl) return;
+    const lst = store.lists.find(l => l.id === id);
+    if (!lst) return;
+    renamingId = id;
+    const input = document.createElement('input');
+    input.className = 'nav-rename-input';
+    input.value = lst.name;
+    nameEl.replaceWith(input);
+    if (!restore) { input.select(); }
+    input.focus();
+    function commit() {
+      const val = input.value.trim();
+      if (val) { lst.name = val; saveData(); }
+      renamingId = null;
+      renderSidebar();
+      if (activeId === id) document.getElementById('ui-title-display').textContent = lst.name;
+    }
+    input.addEventListener('blur', commit);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+      if (e.key === 'Escape') { renamingId = null; renderSidebar(); }
+    });
+  }
+
+  document.getElementById('list-nav').addEventListener('click', e => {
+    // pin
+    const pinBtn = e.target.closest('[data-pin]');
+    if (pinBtn) { e.stopPropagation(); togglePin(pinBtn.dataset.pin); return; }
+    // delete
+    const delBtn = e.target.closest('[data-del]');
+    if (delBtn) {
+      e.stopPropagation();
+      const id = delBtn.dataset.del;
+      const lst = store.lists.find(l => l.id === id);
+      if (!confirm('¿Eliminar "' + (lst ? lst.name : id) + '"?')) return;
+      store.lists = store.lists.filter(l => l.id !== id);
+      saveData();
+      if (activeId === id) { activeId = null; showNoList(); }
+      renamingId = null;
+      renderSidebar();
+      return;
+    }
+    // rename (double click handled separately)
+    // select
+    const item = e.target.closest('.list-nav-item');
+    if (item && item.dataset.id) selectList(item.dataset.id);
+  });
+
+  document.getElementById('list-nav').addEventListener('dblclick', e => {
+    const nameEl = e.target.closest('.nav-name');
+    if (nameEl && nameEl.dataset.rename) {
+      e.stopPropagation();
+      activateSidebarRename(nameEl.dataset.rename, false);
+    }
+  });
+
+  function togglePin(id) {
+    const lst = store.lists.find(l => l.id === id);
+    if (lst) { lst.pinned = !lst.pinned; saveData(); renderSidebar(); }
+  }
+
+  // ── Create / Select ───────────────────────────────────────────────────────
+  function createNewList() {
+    const name = todayLabel();
+    const lst = { id: uid(), name, date: todayLabel(), pinned: false, items: [] };
+    store.lists.unshift(lst);
+    saveData();
+    selectList(lst.id);
+  }
+
+  document.getElementById('new-list-btn').addEventListener('click', createNewList);
+  document.getElementById('no-list-create-btn').addEventListener('click', createNewList);
+
+  function selectList(id) {
+    activeId = id;
+    filterCat = 'all';
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === 'all'));
+    showListUI();
+    renderSidebar();
+    render();
+  }
+
+  // ── Show/hide UI ──────────────────────────────────────────────────────────
+  function showListUI() {
+    const lst = getActive();
+    if (!lst) return;
+    document.getElementById('no-list-msg').style.display = 'none';
+    document.getElementById('list-ui').style.display = '';
+    document.getElementById('ui-title-display').textContent = lst.name;
+    document.getElementById('ui-sub').textContent = lst.date === todayLabel() ? 'Lista de hoy · doble click para renombrar' : 'Lista guardada · doble click para renombrar';
+  }
+
+  function showNoList() {
+    document.getElementById('no-list-msg').style.display = '';
+    document.getElementById('list-ui').style.display = 'none';
+  }
+
+  // ── Rename via title (main area) ──────────────────────────────────────────
+  const titleDisplay = document.getElementById('ui-title-display');
+  const titleInput   = document.getElementById('ui-title-input');
+
+  titleDisplay.addEventListener('dblclick', () => {
+    const lst = getActive(); if (!lst) return;
+    titleInput.value = lst.name;
+    titleDisplay.style.display = 'none';
+    titleInput.style.display = '';
+    titleInput.select();
+    titleInput.focus();
+  });
+
+  function commitTitleRename() {
+    const lst = getActive(); if (!lst) return;
+    const val = titleInput.value.trim();
+    if (val) { lst.name = val; saveData(); }
+    titleDisplay.textContent = lst.name;
+    titleInput.style.display = 'none';
+    titleDisplay.style.display = '';
+    renderSidebar();
+  }
+  titleInput.addEventListener('blur', commitTitleRename);
+  titleInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); titleInput.blur(); }
+    if (e.key === 'Escape') { titleInput.style.display = 'none'; titleDisplay.style.display = ''; }
+  });
+
+  // ── Render items ──────────────────────────────────────────────────────────
+  function render() {
+    if (!activeId) return;
+    const lst = getActive(); if (!lst) return;
+    const pending = lst.items.filter(i => !i.done && (filterCat === 'all' || i.cat === filterCat));
+    const done    = lst.items.filter(i =>  i.done && (filterCat === 'all' || i.cat === filterCat));
+
+    document.getElementById('pending-list').innerHTML = pending.length === 0
+      ? '<div class="empty">Nada pendiente' + (filterCat !== 'all' ? ' en esta categoría' : '') + '</div>'
+      : pending.map(itemHTML).join('');
+
+    const dLabel = document.getElementById('done-label');
+    const dList  = document.getElementById('done-list');
+    if (done.length > 0) { dLabel.style.display = ''; dList.innerHTML = done.map(itemHTML).join(''); }
+    else { dLabel.style.display = 'none'; dList.innerHTML = ''; }
+
+    const total = lst.items.length;
+    const doneCount = lst.items.filter(i => i.done).length;
+    const pct = total > 0 ? Math.round(doneCount / total * 100) : 0;
+    document.getElementById('progress-bar').style.width = pct + '%';
+    document.getElementById('counter').innerHTML = total === 0 ? 'Sin ítems' : '<strong>' + doneCount + '/' + total + '</strong> completados';
+    renderSidebar();
+  }
+
+  function itemHTML(item) {
+    return '<div class="item ' + (item.done ? 'done' : '') + '" data-id="' + item.id + '">' +
+      '<div class="check ' + (item.done ? 'checked' : '') + '" onclick="toggleDone(\'' + item.id + '\')">' +
+        '<svg width="12" height="9" viewBox="0 0 12 9" fill="none"><path d="M1 4.5L4.5 8L11 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+      '</div>' +
+      '<div class="item-info"><div class="item-name">' + esc(item.name) + '</div><div class="item-cat">' + (CAT_LABELS[item.cat] || item.cat) + '</div></div>' +
+      '<div class="qty-ctrl">' +
+        '<button class="qty-btn" onclick="changeQty(\'' + item.id + '\',-1)">−</button>' +
+        '<span class="qty-num">' + item.qty + '</span>' +
+        '<button class="qty-btn" onclick="changeQty(\'' + item.id + '\',1)">+</button>' +
+      '</div>' +
+      '<button class="del-btn" onclick="deleteItem(\'' + item.id + '\')" title="Eliminar">' +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>' +
+      '</button>' +
+    '</div>';
+  }
+
+  function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+  // ── Item actions ──────────────────────────────────────────────────────────
+  function addItem() {
+    if (!activeId) return;
+    const el = document.getElementById('item-input');
+    const name = el.value.trim();
+    if (!name) { el.focus(); return; }
+    const qty = Math.max(1, parseInt(document.getElementById('qty-input').value) || 1);
+    const cat = document.getElementById('cat-select').value;
+    getActive().items.unshift({ id: uid(), name, qty, cat, done: false });
+    el.value = ''; document.getElementById('qty-input').value = 1;
+    saveData(); render(); el.focus();
+  }
+
+  window.toggleDone = id => {
+    if (!activeId) return;
+    const item = getActive().items.find(i => i.id === id);
+    if (item) { item.done = !item.done; saveData(); render(); }
+  };
+  window.changeQty = (id, delta) => {
+    if (!activeId) return;
+    const item = getActive().items.find(i => i.id === id);
+    if (item) { item.qty = Math.max(1, item.qty + delta); saveData(); render(); }
+  };
+  window.deleteItem = id => {
+    if (!activeId) return;
+    getActive().items = getActive().items.filter(i => i.id !== id);
+    saveData(); render();
+  };
+
+  document.getElementById('add-btn').addEventListener('click', addItem);
+  document.getElementById('item-input').addEventListener('keydown', e => { if (e.key === 'Enter') addItem(); });
+  document.getElementById('clear-btn').addEventListener('click', () => {
+    if (!activeId) return;
+    getActive().items = getActive().items.filter(i => !i.done);
+    saveData(); render();
+  });
+  document.getElementById('cat-btns').addEventListener('click', e => {
+    const btn = e.target.closest('.cat-btn');
+    if (!btn) return;
+    filterCat = btn.dataset.cat;
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('active', b === btn));
+    render();
+  });
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+  renderSidebar();
+  if (store.lists.length > 0) selectList(sortedLists()[0].id);
+</script>
+</body>
+</html>
